@@ -12,5 +12,6 @@ python src/irises.py docs/eyes
 node src/pack.mjs $W/raw docs/doll.glb
 python src/render.py $W/head.npz $W/faceup.png renders 1000 48 portrait,front,quarter,side,eye plain
 python src/render.py $W/head.npz $W/faceup.png renders/forest 1000 48 portrait,eye forest
+for e in holynight bells tree; do python src/render.py $W/head.npz $W/faceup.png renders/$e 1000 32 portrait,eye $e; done
 python src/sculpt.py 0.4 $W/head04.npz
 python src/export.py $W/head04.npz $W/faceup.png models/doll_head.glb

@@ -1,13 +1,14 @@
 """虹彩を描く。どれも正面から見た正方形で、外周が虹彩の縁(半径5.9mm)。
 
-    python src/irises.py docs/eyes        目ごとに <id>.jpg(色) と <id>-h.png(凹凸) を書き出す
-    関数は (色[リニアRGB], 高さ[0..1], 光の粒[RGBA] or None) を返す。
+    python src/irises.py docs/eyes        目ごとに <id>.jpg(色)、<id>-h.png(凹凸)、<id>-o.png(ガラスの中に浮かぶ層) を書き出す
+    関数は (色[リニアRGB], 高さ[0..1], 浮かぶ層[リニアRGBA] or None) を返す。
 """
 import sys, os
 import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter, map_coordinates
 from faceup import to_lin, rgb
+import xmas
 
 NA, NR = 4096, 512                                    # 極座標の画布: 角度 × 半径
 hexlin = lambda h: to_lin(rgb(h))
@@ -77,13 +78,15 @@ def plain(n=1024):
     c = parts.iris_plain(n); y, x = np.mgrid[1:-1:n*1j, -1:1:n*1j]
     g = c.mean(-1); g = g - gaussian_filter(g, n / 60); return c, np.clip(.5 + 1.6 * g, 0, 1) * st(.37, .43, np.hypot(x, y)), None
 
-EYES = {"forest": forest, "plain": plain}
+EYES = {"forest": forest, "plain": plain, **xmas.EYES}
 
 if __name__ == "__main__":
     out = sys.argv[1]; os.makedirs(out, exist_ok=True)
     b = lambda a: (np.clip(a, 0, 1) * 255 + .5).astype("u1")
-    for k, f in EYES.items():
+    for k in sys.argv[2:] or EYES:
+        f = EYES[k]
         c, h, d = f(1024); Image.fromarray(b(srgb(c))).save(f"{out}/{k}.jpg", quality=93, subsampling=0)
-        # R=凹凸, G=光の粒
-        Image.fromarray(b(np.dstack([h, d[..., 3] if d is not None else 0 * h, 0 * h]))).save(f"{out}/{k}-h.png")
+        Image.fromarray(b(h)).save(f"{out}/{k}-h.png")
+        if d is None: d = np.zeros((4, 4, 4))
+        Image.fromarray(b(np.dstack([srgb(d[..., :3]), d[..., 3]]))).save(f"{out}/{k}-o.png", optimize=True)
         print(k)

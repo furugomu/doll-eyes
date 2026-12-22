@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>ドールアイ鑑賞室</title>
-<meta name="claude:search" content="ドールアイを眺めるための3Dビューア。白木蓮色の肌に化粧をした球体関節人形ふうの頭部が台座に載っており、ドラッグで回し、正面・ななめ・横顔・目元の視点を選べる。森の緑、灰青の目を着せ替えられ、視線をポインタに追わせることもできる。3D doll head viewer, BJD head, doll eyes gallery.">
+<meta name="claude:search" content="ドールアイを眺めるための3Dビューア。白木蓮色の肌に化粧をした球体関節人形ふうの頭部が台座に載っており、ドラッグで回し、正面・ななめ・横顔・目元の視点を選べる。クリスマスの模様が入った聖夜・柊・聖樹の目と、森の緑、灰青の目を着せ替えられ、視線をポインタに追わせることもできる。3D doll head viewer, BJD head, doll eyes gallery.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Old+Mincho:wght@400;600&display=swap">
 <style>
@@ -34,7 +34,7 @@ button[aria-pressed=true]{background:var(--lip);color:#fff}
 <nav>
   <fieldset id="cams"><legend>視点</legend></fieldset>
   <fieldset id="kinds"><legend>目</legend></fieldset>
-  <fieldset><legend>視線</legend><button id="gaze" aria-pressed="false">視線を追わせる</button></fieldset>
+  <fieldset><legend>視線</legend><button id="gaze" aria-pressed="false">見つめる</button></fieldset>
 </nav>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 <script type="module">
@@ -81,12 +81,13 @@ async function bytes(url, total) {
 }
 
 // 拡散光は焼き込み済み。実時間で足すのは映り込みだけ
-function lit(mat, decl, vert, frag) {
+function lit(mat, decl, vert, frag, norm = '') {
   mat.color.set(0); mat.emissive = new THREE.Color(1, 1, 1);
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, mat.userData.u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + decl.v).replace('#include <project_vertex>', '#include <project_vertex>\n' + vert);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + decl.f)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + norm)
       .replace('#include <emissivemap_fragment>', frag)
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectSpecular *= smoothstep(.0,.45,occ);');
   };
@@ -106,11 +107,20 @@ const scleraMat = (light, color, rough) => lit(Object.assign(new THREE.MeshPhysi
 
 // 角膜: 視線をガラスで屈折させ、奥の虹彩の凹凸まで進めて色を読む。寸法は src/parts.py と同じ
 const glassMat = light => lit(Object.assign(new THREE.MeshPhysicalMaterial({ roughness: .02, ior: 1.45 }), { userData: { u: {
-    uL: { value: light }, uTex: { value: null }, uH: { value: null }, uE: { value: new THREE.Vector3() }, uR: { value: new THREE.Matrix3() } } } }),
-  { v: 'varying vec3 vW;', f: `uniform sampler2D uL,uTex,uH; uniform vec3 uE; uniform mat3 uR; varying vec3 vW;
+    uL: { value: light }, uTex: { value: null }, uH: { value: null }, uO: { value: null }, uG: { value: 0 }, uE: { value: new THREE.Vector3() }, uR: { value: new THREE.Matrix3() } } } }),
+  { v: 'varying vec3 vW;', f: `uniform sampler2D uL,uTex,uH,uO; uniform float uG; uniform vec3 uE; uniform mat3 uR; varying vec3 vW;
     ${EYELIGHT}
     const float IR=5.9, IZ=6.5, DISH=.55, DZ=7.7, RELIEF=.5;
     vec2 iuv(vec2 p){ return p/(2.*IR)*vec2(1.,-1.)+.5; }
+    vec3 h3(vec2 p){ vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973)); q+=dot(q,q.yxz+33.33); return fract((q.xxy+q.yzz)*q.zyx); }
+    // ラメ: 升目ごとに一枚、傾きのばらばらな薄片を置く。見る角度が変わると別の片が光る
+    vec3 glitter(vec3 p,float lay,vec3 vl){
+      vec2 g=p.xy*(1.55+.75*lay)+lay*17.3, id=floor(g); vec3 a=h3(id+lay*7.), b=h3(id+51.7);
+      vec2 f=fract(g)-.5-(a.xy-.5)*.55; float w=a.z*6.28; f=mat2(cos(w),-sin(w),sin(w),cos(w))*f;
+      vec2 e=abs(f); float s=mix(.05,.19,b.x*b.x*b.x), dd=max(e.x*.866+e.y*.5,e.y)-s, aa=fwidth(g.x)*.8+.01;
+      float on=step(.42,b.y)*smoothstep(aa,-aa,dd)*smoothstep(5.2,4.4,length(p.xy));
+      float ph=dot(vl.xy,vec2(cos(w*3.),sin(w*3.)))*7.+b.z*6.28, tw=pow(.5+.5*cos(ph),9.);
+      vec3 hue=.72+.28*cos(6.28*(b.z+vec3(0.,.33,.67))+ph*.5); return hue*on*(.07+2.4*tw); }
     float ground(vec2 p){ float r=min(length(p)/IR,1.); return IZ-DISH*(1.-pow(r,1.4))+RELIEF*(texture2D(uH,iuv(p*min(1.,IR*.985/max(length(p),.01)))).r-.6); }` },
   'vW=(modelMatrix*vec4(transformed,1.)).xyz;',
   `vec3 o=uR*(vW-uE), n=normalize(uR*inverseTransformDirection(normal,viewMatrix)), d=refract(uR*normalize(vW-cameraPosition),n,1./1.45);
@@ -125,18 +135,26 @@ const glassMat = light => lit(Object.assign(new THREE.MeshPhysicalMaterial({ rou
    float s=clamp(dot(q/max(length(q),.3),-kd),0.,1.), rr=(length(q)/IR-.72)/.24;
    vec3 c=.92*al*L*(1.12+.75*s*s*exp(-rr*rr))*clamp(1.+1.5*relief,.6,1.5);                        // ドームが集めた光が反対側に落ちる
    c*=1.-.75*smoothstep(1.,1.12,pr);
-   vec3 m=o+d*max(0.,(DZ-o.z)/d.z); if(length(m.xy)<5.) c=mix(c,vec3(.9,.68,.27)*L,texture2D(uH,iuv(m.xy)).g*.85);
-   totalEmissiveRadiance=c;`);
+   c*=1.-.3*texture2D(uO,iuv(q+kd*.22),2.).a;                                                // 浮かぶ層が落とす影
+   vec3 vl=uR*normalize(cameraPosition-uE);
+   if(uG>0.) for(int i=0;i<3;i++) c+=glitter(o+d*max(0.,(7.0+.35*float(i)-o.z)/d.z),float(i),vl)*uG*(.25+L);
+   vec3 m=o+d*max(0.,(DZ-o.z)/d.z); vec4 ov=texture2D(uO,iuv(m.xy)); ov.a*=smoothstep(5.4,5.2,length(m.xy));
+   c=mix(c,ov.rgb*mix(L*.95,L*1.1+.26,min(uG*2.,1.)),ov.a);
+   totalEmissiveRadiance=c;`,
+  // 映り込みの縁が揺れないよう、法線は網目からではなくドームの式から求める
+  `vec3 dl=uR*(vW-uE); float dk=dot(dl.xy,dl.xy)/(IR*IR);
+   normal=normalize(mat3(viewMatrix)*(normalize(vec3(dl.xy*((10.25-7.4458)*(.72+.84*dk*dk)*2./(IR*IR)),1.))*uR));`);
 
 // 目の一覧。画像は src/irises.py が書き出す
-const KINDS = [['forest', '森'], ['plain', '灰青']];
+// 識別名, 表示名, ラメの強さ
+const KINDS = [['holynight', '聖夜', 1], ['bells', '柊', .8], ['tree', '聖樹', .8], ['forest', '森', 0], ['plain', '灰青', 0]];
 
 const eyes = [], controls = new OrbitControls(camera, canvas);
 const turn = () => eyes.forEach(g => { g.rotation.set(-look.y, look.x, 0); g.updateMatrixWorld(); g.userData.glass.uR.value.setFromMatrix4(g.matrixWorld).transpose(); });
 const worn = {};
 async function wear(i) {
-  const [id] = KINDS[i], [c, h] = await (worn[id] ??= Promise.all([load(`eyes/${id}.jpg`, true, false), load(`eyes/${id}-h.png`, false, false)]));
-  eyes.forEach(g => { g.userData.glass.uTex.value = c; g.userData.glass.uH.value = h; });
+  const [id, , sparkle] = KINDS[i], [c, h, o] = await (worn[id] ??= Promise.all([load(`eyes/${id}.jpg`, true, false), load(`eyes/${id}-h.png`, false, false), load(`eyes/${id}-o.png`, true, false)]));
+  eyes.forEach(g => { g.userData.glass.uTex.value = c; g.userData.glass.uH.value = h; g.userData.glass.uO.value = o; g.userData.glass.uG.value = sparkle; });
   $('kinds').querySelectorAll('button').forEach((b, k) => b.setAttribute('aria-pressed', k === i)); wake();
 }
 let dirty = true, move = null, follow = false; const aim = new THREE.Vector2(), look = new THREE.Vector2();

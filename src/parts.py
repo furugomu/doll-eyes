@@ -6,7 +6,7 @@ import spec as S
 IRIS_R = 5.9          # 虹彩の半径
 IRIS_Z = 6.5          # 虹彩の縁の奥行き(眼球中心から)
 DISH = 0.55           # 虹彩の皿のくぼみ
-DUST_Z = 7.7          # 光の粒が浮かぶ深さ
+DUST_Z = 7.7          # 光の粒や線画が浮かぶ深さ
 DOME = 0.75           # 角膜ドームが眼球より前に出る量
 
 def lathe(profile, seg=96):
@@ -25,13 +25,23 @@ def eye():
     r = np.linspace(r0, 1e-4, 24)
     iv, it = lathe(np.c_[r, IRIS_Z - DISH * (1 - (r / r0) ** 1.4)])
     iuv = np.c_[iv[:, 0], iv[:, 1]] / (2 * r0) + .5
-    dv, dt = lathe([(5.0, DUST_Z), (1e-4, DUST_Z)])
+    dv, dt = lathe([(5.35, DUST_Z), (1e-4, DUST_Z)])
     h0, top = R * np.cos(a0), R + DOME
     s = np.linspace(1, 0, 40); rr = r0 * np.sin(s * np.pi / 2) ** 1.0
     k = (rr / r0) ** 2
     dome = top - (top - h0) * (.72 * k + .28 * k ** 3)
     cornea = lathe(np.c_[np.maximum(rr, 1e-4), dome + .015])
     return {"Sclera": (*sclera, None), "Iris": (iv, it, iuv), "Dust": (dv, dt, np.c_[dv[:, 0], dv[:, 1]] / (2 * r0) + .5), "Cornea": (*cornea, None)}
+
+def glitter(n=190, seed=2):
+    """静止画用のラメ。(頂点, 三角形, 頂点色)。光っている片だけを明るくする。"""
+    rng = np.random.default_rng(seed); V, T, C = [], [], []; a = np.arange(6) * np.pi / 3
+    for i in range(n):
+        q, t, s = 4.9 * np.sqrt(rng.random()), rng.uniform(0, 2 * np.pi), .022 + .075 * rng.random() ** 3
+        c = [q * np.cos(t), q * np.sin(t), rng.uniform(7.0, 7.65)]; w = rng.uniform(0, 1)
+        V.append(np.c_[s * np.cos(a + w), s * np.sin(a + w), 0 * a] + c); T += [[6*i, 6*i+j, 6*i+j+1] for j in range(1, 5)]
+        C.append(np.tile((.72 + .28 * np.cos(2 * np.pi * (rng.random() + np.array([0, .33, .67])))) * (.5 + 1.4 * rng.random() ** 4), (6, 1)))
+    return np.concatenate(V), np.array(T), np.concatenate(C)
 
 def iris_plain(n=1024):
     """仮の目: 灰青のおとなしい虹彩。"""

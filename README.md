@@ -13,8 +13,15 @@
 
 | 名前 | |
 |---|---|
+| 聖夜 `holynight` | 真夜中の藍から雪明かりへ。雪の結晶、三日月と星、雪の丘の村と教会 |
+| 柊 `bells` | 葡萄酒の赤から薔薇色へ。リボンで結んだ鐘、柊の葉と実、杖の飴 |
+| 聖樹 `tree` | 樅の深緑から蝋燭の金へ。飾りつけた木、吊るした玉飾り、贈り物 |
 | 森 `forest` | 苔の緑から、瞳のまわりの蜂蜜色へ。枝のような筋に木漏れ日の淡い斑が落ち、ガラスの中に金の粒が浮かぶ |
 | 灰青 `plain` | お顔を合わせるために作った無地の目 |
+
+クリスマスの三種は、線画を虹彩ではなくガラスの中の層に描いてあるので、見る角度で地色とずれる。ラメは角度によって別の粒が光る。
+
+<img src="renders/holynight/eye.png" width="32%"> <img src="renders/bells/eye.png" width="32%"> <img src="renders/tree/eye.png" width="32%">
 
 増やすときは `src/irises.py` に関数を足して `EYES` に登録し、`docs/index.html` の `KINDS` に名前を加える。`python src/irises.py docs/eyes` で画像が書き出される。
 
@@ -28,7 +35,8 @@
 | `src/sculpt.py` | 彫刻。頭、鼻、唇、まぶた、耳、首 |
 | `src/faceup.py` | 化粧。正面から投影する1枚の絵 |
 | `src/parts.py` | 睫毛、目、台座の形 |
-| `src/irises.py` | 虹彩の色と凹凸 |
+| `src/irises.py` | 虹彩の色と凹凸。目の登録もここ |
+| `src/xmas.py` | クリスマスの三種と、線画の道具 |
 | `src/scene.py` `render.py` | 材質と照明、撮影 |
 | `src/bake.py` `pack.py` `pack.mjs` | 光を焼き込み、ページ用に圧縮 |
 | `src/preview.py` | 粘土色の早見。形を直すときはこれだけでよい |

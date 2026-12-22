@@ -36,7 +36,8 @@ def tex(m, b, im):
     n = m.node_tree.nodes.new("ShaderNodeTexImage"); n.image = im; n.extension = "EXTEND"
     m.node_tree.links.new(n.outputs["Color"], b.inputs["Base Color"]); return n
 
-GAIN = {"forest": 1.5}      # Cycles ではガラス越しの集光が計算されず暗く沈むので、濃い色の目は補って鑑賞室の見えに合わせる
+GLEAM = {"holynight": .35, "bells": .35, "tree": .35}      # 線画がまぶたの影に沈まないように足す光
+GAIN = {"forest": 1.5, "holynight": 1.5, "bells": 1.5, "tree": 1.5}      # Cycles ではガラス越しの集光が計算されず暗く沈むので、濃い色の目は補って鑑賞室の見えに合わせる
 
 def caustic(n):
     """ドームが主光を集めて、光源と反対の側の虹彩を明るくする分。ページの陰影(index.html)と同じ式。"""
@@ -50,10 +51,11 @@ def eyes(kind="plain", gaze=(0, 0)):
     nt = mi.node_tree; ht = nt.nodes.new("ShaderNodeTexImage"); ht.image = image("iris-h", np.repeat(hgt[..., None], 3, 2)); ht.image.colorspace_settings.name = "Non-Color"
     bp = nt.nodes.new("ShaderNodeBump"); bp.inputs["Strength"].default_value = .28; bp.inputs["Distance"].default_value = .35
     nt.links.new(ht.outputs["Color"], bp.inputs["Height"]); nt.links.new(bp.outputs[0], bi.inputs["Normal"])
-    md, bd = principled("Dust", **{"Base Color": to_lin((.95, .84, .55)), "Roughness": .4})
+    md, bd = principled("Dust", **{"Roughness": .4, "Specular IOR Level": 0.0})
     if dust is not None:
-        dn = md.node_tree.nodes.new("ShaderNodeTexImage"); dn.image = image("dust", np.repeat(dust[..., 3:], 3, 2)); dn.image.colorspace_settings.name = "Non-Color"
-        md.node_tree.links.new(dn.outputs["Color"], bd.inputs["Alpha"])
+        dn = md.node_tree.nodes.new("ShaderNodeTexImage"); dn.image = image("over-a", np.repeat(dust[..., 3:], 3, 2)); dn.image.colorspace_settings.name = "Non-Color"
+        md.node_tree.links.new(dn.outputs["Color"], bd.inputs["Alpha"]); tc = tex(md, bd, image("over", dust[..., :3]))
+        md.node_tree.links.new(tc.outputs["Color"], bd.inputs["Emission Color"]); bd.inputs["Emission Strength"].default_value = GLEAM.get(kind, 0)
     mc, bc = principled("Cornea", **{"Base Color": (1., 1., 1.), "Roughness": 0.0, "IOR": 1.45, "Transmission Weight": 1.0})
     nt = mc.node_tree; mix = nt.nodes.new("ShaderNodeMixShader"); tr = nt.nodes.new("ShaderNodeBsdfTransparent"); lp = nt.nodes.new("ShaderNodeLightPath")
     nt.links.new(lp.outputs["Is Shadow Ray"], mix.inputs[0]); nt.links.new(bc.outputs[0], mix.inputs[1]); nt.links.new(tr.outputs[0], mix.inputs[2])
@@ -65,6 +67,10 @@ def eyes(kind="plain", gaze=(0, 0)):
         for (k, (v, t, uv)), m in zip(parts.eye().items(), (ms, mi, md, mc)):
             if k == "Dust" and dust is None: continue
             o = mesh(f"{nm}.{k}", v, t, uv, mats=[m]); o.parent = e
+        if kind in GLEAM:
+            v, t, c = parts.glitter(); mg, bg = principled("Glitter", **{"Base Color": (0., 0., 0.), "Emission Strength": 1.0}); o = mesh(f"{nm}.Glitter", v, t, mats=[mg]); o.parent = e
+            o.data.color_attributes.new("c", "FLOAT_COLOR", "POINT").data.foreach_set("color", np.c_[c, np.ones(len(c))].astype("f4").ravel())
+            at = mg.node_tree.nodes.new("ShaderNodeAttribute"); at.attribute_name = "c"; mg.node_tree.links.new(at.outputs["Color"], bg.inputs["Emission Color"])
         out.append(e)
     return out
 
