@@ -2,7 +2,7 @@
 import math, os
 import numpy as np, bpy
 from mathutils import Vector
-import spec as S, parts
+import spec as S, parts, irises
 from faceup import SKIN, to_lin, X0, X1, Y0, Y1
 
 B = lambda a: np.c_[a[:, 0], -a[:, 2], a[:, 1]]          # y上・z正面 -> Blender の z上
@@ -36,9 +36,24 @@ def tex(m, b, im):
     n = m.node_tree.nodes.new("ShaderNodeTexImage"); n.image = im; n.extension = "EXTEND"
     m.node_tree.links.new(n.outputs["Color"], b.inputs["Base Color"]); return n
 
-def eyes(iris=None, gaze=(0, 0)):
+GAIN = {"forest": 1.5}      # Cycles ではガラス越しの集光が計算されず暗く沈むので、濃い色の目は補って鑑賞室の見えに合わせる
+
+def caustic(n):
+    """ドームが主光を集めて、光源と反対の側の虹彩を明るくする分。ページの陰影(index.html)と同じ式。"""
+    y, x = np.mgrid[1:-1:n*1j, -1:1:n*1j]; r = np.hypot(x, y); s = np.clip((x * .62 - y * .78) / np.maximum(r, .05), 0, 1)
+    return 1.12 + .75 * s ** 2 * np.exp(-((r - .72) / .24) ** 2)
+
+def eyes(kind="plain", gaze=(0, 0)):
     ms, _ = principled("Sclera", **{"Base Color": to_lin((.93, .915, .90)), "Roughness": .12})
-    mi, bi = principled("Iris", **{"Roughness": .35}); tex(mi, bi, image("iris", parts.iris_plain() if iris is None else iris))
+    mi, bi = principled("Iris", **{"Roughness": .6, "Specular IOR Level": .2}); 
+    col, hgt, dust = irises.EYES[kind](1536); col = .85 * col + .15 * col.mean(-1, keepdims=True); tex(mi, bi, image("iris", np.clip(col * caustic(1536)[..., None] * GAIN.get(kind, 1), 0, 1)))
+    nt = mi.node_tree; ht = nt.nodes.new("ShaderNodeTexImage"); ht.image = image("iris-h", np.repeat(hgt[..., None], 3, 2)); ht.image.colorspace_settings.name = "Non-Color"
+    bp = nt.nodes.new("ShaderNodeBump"); bp.inputs["Strength"].default_value = .28; bp.inputs["Distance"].default_value = .35
+    nt.links.new(ht.outputs["Color"], bp.inputs["Height"]); nt.links.new(bp.outputs[0], bi.inputs["Normal"])
+    md, bd = principled("Dust", **{"Base Color": to_lin((.95, .84, .55)), "Roughness": .4})
+    if dust is not None:
+        dn = md.node_tree.nodes.new("ShaderNodeTexImage"); dn.image = image("dust", np.repeat(dust[..., 3:], 3, 2)); dn.image.colorspace_settings.name = "Non-Color"
+        md.node_tree.links.new(dn.outputs["Color"], bd.inputs["Alpha"])
     mc, bc = principled("Cornea", **{"Base Color": (1., 1., 1.), "Roughness": 0.0, "IOR": 1.45, "Transmission Weight": 1.0})
     nt = mc.node_tree; mix = nt.nodes.new("ShaderNodeMixShader"); tr = nt.nodes.new("ShaderNodeBsdfTransparent"); lp = nt.nodes.new("ShaderNodeLightPath")
     nt.links.new(lp.outputs["Is Shadow Ray"], mix.inputs[0]); nt.links.new(bc.outputs[0], mix.inputs[1]); nt.links.new(tr.outputs[0], mix.inputs[2])
@@ -47,7 +62,8 @@ def eyes(iris=None, gaze=(0, 0)):
     for sx, nm in ((1, "Eye.L"), (-1, "Eye.R")):                     # 左右はドール自身から見て
         e = bpy.data.objects.new(nm, None); bpy.context.scene.collection.objects.link(e)
         e.location = (sx * S.EYE_X, -S.EYE_Z, S.EYE_Y); e.rotation_euler = (math.radians(gaze[1]), 0, math.radians(gaze[0]))
-        for (k, (v, t, uv)), m in zip(parts.eye().items(), (ms, mi, mc)):
+        for (k, (v, t, uv)), m in zip(parts.eye().items(), (ms, mi, md, mc)):
+            if k == "Dust" and dust is None: continue
             o = mesh(f"{nm}.{k}", v, t, uv, mats=[m]); o.parent = e
         out.append(e)
     return out

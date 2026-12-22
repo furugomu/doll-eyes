@@ -42,5 +42,3 @@ Image.open(up).save(os.path.join(w, "faceup.jpg"), quality=92, subsampling=0)
 from scipy.ndimage import gaussian_filter
 sh = np.concatenate([gaussian_filter(b[k], (1.3, 1.3, 0), mode="nearest") for k in ("eyeL", "eyeR")], 1)      # 横に並べた2枚: 左=x>0 の目
 Image.fromarray((np.sqrt(np.clip(sh / 2, 0, 1)) * 255 + .5).astype("u1")[::-1]).save(os.path.join(w, "eyelight.png"))
-srgb = lambda c: np.where(c <= .0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - .055)
-Image.fromarray((srgb(parts.iris_plain()) * 255 + .5).astype("u1")).save(os.path.join(w, "eye-plain.jpg"), quality=92)

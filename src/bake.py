@@ -21,7 +21,7 @@ def bake(ob):
 for m in bpy.data.materials:
     if m.name in ("Face", "Back"): m.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0
 for o in list(bpy.data.objects):
-    if ".Cornea" in o.name or ".Iris" in o.name: bpy.data.objects.remove(o)      # 眼球は白い球として光を測る
+    if ".Cornea" in o.name or ".Iris" in o.name or ".Dust" in o.name: bpy.data.objects.remove(o)      # 眼球は白い球として光を測る
 white, b = scene.principled("White", **{"Base Color": (.8, .8, .8), "Roughness": 1.0, "Specular IOR Level": 0.0})
 N = 128; g = np.linspace(-1, 1, N) * S.EYE_R; gx, gy = np.meshgrid(g, g)
 rr = np.hypot(gx, gy); k = np.minimum(1, S.EYE_R * .995 / np.maximum(rr, 1e-6)); X, Y = gx * k, gy * k

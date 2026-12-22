@@ -5,6 +5,8 @@ import spec as S
 
 IRIS_R = 5.9          # 虹彩の半径
 IRIS_Z = 6.5          # 虹彩の縁の奥行き(眼球中心から)
+DISH = 0.55           # 虹彩の皿のくぼみ
+DUST_Z = 7.7          # 光の粒が浮かぶ深さ
 DOME = 0.75           # 角膜ドームが眼球より前に出る量
 
 def lathe(profile, seg=96):
@@ -21,14 +23,15 @@ def eye():
     a = np.linspace(np.pi, a0, 72)
     sclera = lathe(np.r_[np.c_[R * np.sin(a), R * np.cos(a)], [[r0 - .02, R * np.cos(a0) - .25], [r0 - .05, IRIS_Z - .05]]])
     r = np.linspace(r0, 1e-4, 24)
-    iv, it = lathe(np.c_[r, IRIS_Z - .55 * (1 - (r / r0) ** 1.4)])
+    iv, it = lathe(np.c_[r, IRIS_Z - DISH * (1 - (r / r0) ** 1.4)])
     iuv = np.c_[iv[:, 0], iv[:, 1]] / (2 * r0) + .5
+    dv, dt = lathe([(5.0, DUST_Z), (1e-4, DUST_Z)])
     h0, top = R * np.cos(a0), R + DOME
     s = np.linspace(1, 0, 40); rr = r0 * np.sin(s * np.pi / 2) ** 1.0
     k = (rr / r0) ** 2
     dome = top - (top - h0) * (.72 * k + .28 * k ** 3)
     cornea = lathe(np.c_[np.maximum(rr, 1e-4), dome + .015])
-    return {"Sclera": (*sclera, None), "Iris": (iv, it, iuv), "Cornea": (*cornea, None)}
+    return {"Sclera": (*sclera, None), "Iris": (iv, it, iuv), "Dust": (dv, dt, np.c_[dv[:, 0], dv[:, 1]] / (2 * r0) + .5), "Cornea": (*cornea, None)}
 
 def iris_plain(n=1024):
     """仮の目: 灰青のおとなしい虹彩。"""

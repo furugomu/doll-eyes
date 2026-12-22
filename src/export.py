@@ -2,7 +2,7 @@
     python src/export.py head.npz faceup.png out.glb """
 import sys, os, bpy, scene
 npz, up, out = sys.argv[1:4]
-scene.reset(1); scene.head(npz, up); scene.eyes()
+scene.reset(1); scene.head(npz, up); scene.eyes("forest")
 root = bpy.data.objects.new("DollHead", None); bpy.context.scene.collection.objects.link(root)
 for o in bpy.data.objects:
     if o.parent is None and o is not root: o.parent = root
