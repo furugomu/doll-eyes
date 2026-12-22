@@ -258,6 +258,10 @@ def build(h):
     idx = ((v - [xs0, y[0], z[0]]) / h).T
     g = np.stack([map_coordinates(np.gradient(f, h, axis=a), idx, order=1) for a in range(3)], 1)
     g /= np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-6)
+    # 格子点すれすれで生じる潰れた三角形は、撮影時に光の粒になるので溶接して除く
+    _, first, inv = np.unique(np.round(v / (h * .02)).astype(np.int64), axis=0, return_index=True, return_inverse=True)
+    v, g, t = v[first], g[first], inv.ravel()[t]
+    t = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 2] != t[:, 0])]
     tn = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])
     if (tn * g[t[:, 0]]).sum() < 0: t = t[:, ::-1]
     return v.astype(f32), t.astype(np.int32), g.astype(f32)
