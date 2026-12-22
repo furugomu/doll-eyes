@@ -171,6 +171,9 @@ def field(x, y, z):
     lip = gaussian_filter(np.concatenate([lip[::-1], lip], 0), 0.16 / dx)[lip.shape[0]:]
     f = f - lip[..., None] * step(26, 30, z)
 
+    # --- 口元を土台ごと奥へ。面を z 方向にだけ滑らせるので、正面から見た輪郭と化粧の位置は変わらない
+    f = slide(f, setback(X2, Y2), z)
+
     # --- まぶた: 眼球を薄く包む球殻をなめらかに足す
     E = (S.EYE_X, S.EYE_Y, S.EYE_Z)
     ball = np.sqrt((x - E[0])**2 + (y - E[1])**2 + (z - E[2])**2)
@@ -202,6 +205,22 @@ def field(x, y, z):
     neck = smax(np.sqrt(x**2 + (z - nz)**2) - neck_r, y + 12, 6.0)
     f = smin(f, neck, 5.0)
     f = smax(f, -54 - y, 1.2)
+    return f
+
+def setback(x, y):
+    ys, s = np.array(S.MOUTH_SETBACK).T
+    s = PchipInterpolator(ys, s)(np.clip(y, ys[0], ys[-1]))
+    # 正中では唇の上下で切り替え、脇では縦にも横にもゆるやかな山にして、頬に折り目を作らない
+    wide = np.cos(np.pi * np.clip((y + 23.0) / 17.0, -.5, .5)) ** 2 * step(19, 2, x)
+    w = step(2.5, 8.5, x); return s * (1 - w) + wide * w
+
+def slide(f, s, z):
+    """場を z 方向に s(x, y) だけ奥へずらす(4点の補間)。お顔の裏側は動かさない。"""
+    zz = z.ravel(); h = zz[1] - zz[0]; i, j = np.where(np.abs(np.broadcast_to(s, f.shape[:2])) > 1e-4)
+    g = f[i, j]; k = np.arange(len(zz)) + (s[i, j] / h)[:, None] * step(12, 18, zz)
+    b = np.floor(k).astype(int); t = (k - b).astype(f32); at = lambda o: np.take_along_axis(g, np.clip(b + o, 0, len(zz) - 1), 1)
+    p0, p1, p2, p3 = at(-1), at(0), at(1), at(2)
+    f[i, j] = p1 + .5 * t * (p2 - p0 + t * (2 * p0 - 5 * p1 + 4 * p2 - p3 + t * (3 * (p1 - p2) + p3 - p0)))
     return f
 
 def ear(P):

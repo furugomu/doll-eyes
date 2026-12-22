@@ -39,6 +39,7 @@
 | `src/xmas.py` | クリスマスの三種と、線画の道具 |
 | `src/scene.py` `render.py` | 材質と照明、撮影 |
 | `src/bake.py` `pack.py` `pack.mjs` | 光を焼き込み、ページ用に圧縮 |
+| `src/silhouette.py` `compare.py` | 横顔の線の実測と、修正前後の比較画像 |
 | `src/preview.py` | 粘土色の早見。形を直すときはこれだけでよい |
 
 全部作り直すには `pip install -r requirements.txt && npm install && ./build.sh`。Python 3.13 が要る。
@@ -48,6 +49,10 @@
 ```sh
 python src/sculpt.py 0.3 /tmp/head.npz && python src/preview.py /tmp/head.npz /tmp/p.png 560 FQSE
 ```
+
+口元の前後の位置は `src/spec.py` の `MOUTH_SETBACK` で決めている。面を奥行きの方向にだけずらすので、正面から見た唇の形と化粧は変わらない。口元を1mm下げたときの比較が `renders/compare/` にある。
+
+![口元の修正前後](renders/compare/profile.png)
 
 ## 目の規格
 

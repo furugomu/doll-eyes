@@ -29,12 +29,12 @@ w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True; w.node_tree.node
 cam = bpy.data.cameras.new("c"); co = bpy.data.objects.new("c", cam); sc.collection.objects.link(co); sc.camera = co; cam.lens = 85; cam.clip_end = 5000
 sc.render.engine = "CYCLES"; sc.cycles.samples = 24; sc.cycles.use_denoising = True; sc.view_settings.view_transform = "Standard"
 sc.render.resolution_x = W; sc.render.resolution_y = int(W * 1.25)
-VIEWS = dict((v[0], v) for v in [("f", 0, 0, 330, 2, 0), ("q", 38, 4, 330, 2, 0), ("s", 90, 0, 330, 2, 0), ("z", 8, 4, 95, 1, 15), ("m", 25, 2, 95, -20, 0), ("E", 62, 3, 110, -3, 22), ("B", 25, -28, 110, -30, 0), ("F", 0, 0, 210, -7, 0), ("M", 0, 0, 90, -20, 0), ("Q", 35, 3, 210, -7, 0), ("S", 90, 0, 150, -14, 0)])
+VIEWS = dict((v[0], v) for v in [("f", 0, 0, 330, 2, 0), ("q", 38, 4, 330, 2, 0), ("s", 90, 0, 330, 2, 0), ("z", 8, 4, 95, 1, 15), ("m", 25, 2, 95, -20, 0), ("E", 62, 3, 110, -3, 22), ("B", 25, -28, 110, -30, 0), ("F", 0, 0, 210, -7, 0), ("M", 0, 0, 90, -20, 0), ("Q", 35, 3, 210, -7, 0), ("S", 90, 0, 150, -14, 0), ("P", 90, 0, 95, -22, 0), ("O", 45, 0, 150, -18, 0)])
 views = [VIEWS[k] for k in (sys.argv[4] if len(sys.argv) > 4 else "fqszm")]
 import tempfile, os; from PIL import Image
 ims = []
 for nme, az, el, dist, ty, tx in views:
-    a, e = math.radians(az), math.radians(el); tgt = Vector((tx, -8 if az < 60 else (-22 if nme == 'S' else 0), ty))
+    a, e = math.radians(az), math.radians(el); tgt = Vector((tx, -8 if az < 60 else (-22 if nme in 'SP' else 0), ty))
     co.location = tgt + dist * Vector((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)))
     co.rotation_euler = (tgt - co.location).to_track_quat("-Z", "Y").to_euler()
     p = os.path.join(tempfile.gettempdir(), f"pv_{nme}.png"); sc.render.filepath = p; bpy.ops.render.render(write_still=True); ims.append(Image.open(p).convert("RGB"))
