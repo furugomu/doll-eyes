@@ -123,14 +123,14 @@ VIEWS = {   # 方位, 仰角, 距離, 注視点(x, z), 縦横比
     "front": (0, 1, 360, (0, -3), 1.25), "quarter": (33, 4, 370, (0, -3), 1.25), "side": (88, 0, 390, (0, -3), 1.25),
     "eyes": (0, 1, 175, (0, 1.5), .5), "portrait": (17, 2, 235, (1, -8), 1.25), "eye": (22, 3, 78, (15, 1), .8),
     # 形の前後比較用。どれも同じ距離から
-    "cmp-front": (0, 0, 280, (0, -5), 1.1), "cmp-45": (45, 0, 280, (0, -5), 1.1), "cmp-side": (90, 0, 280, (0, -5), 1.1), "cmp-mouth": (90, 0, 95, (0, -20), 1.1)}
+    "cmp-front": (0, 0, 280, (0, -5), 1.1), "cmp-45": (45, 0, 280, (0, -5), 1.1), "cmp-side": (90, 0, 280, (0, -5), 1.1), "cmp-lips": (0, 0, 95, (0, -20), 1.1), "cmp-lips45": (45, 0, 95, (0, -20), 1.1), "cmp-mouth": (90, 0, 95, (0, -20), 1.1)}
 
 def shoot(name, out, width):
     sc = bpy.context.scene; az, el, dist, (tx, tz), asp = VIEWS[name]
     cam = bpy.data.objects.get("cam") or bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
     if cam.name not in sc.collection.objects: sc.collection.objects.link(cam)
     sc.camera = cam; cam.data.lens = 100; cam.data.clip_end = 5000; cam.data.sensor_fit = "HORIZONTAL"
-    a, e = math.radians(az), math.radians(el); tgt = Vector((tx, -12 if az < 60 else -30 if name == "cmp-mouth" else 0, tz))
+    a, e = math.radians(az), math.radians(el); tgt = Vector((tx, -30 if name in ("cmp-mouth", "cmp-lips45") else -12 if az < 60 else 0, tz))
     cam.location = tgt + dist * Vector((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e))); aim(cam, tgt)
     sc.render.resolution_x, sc.render.resolution_y = width, int(width * asp)
     sc.render.filepath = os.path.abspath(out); bpy.ops.render.render(write_still=True)

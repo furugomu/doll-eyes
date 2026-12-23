@@ -1,6 +1,6 @@
 """形の修正前後を一枚に並べる。
     python src/compare.py 前.npz 後.npz 前の画像フォルダ 後の画像フォルダ 出力フォルダ
-    画像は render.py の cmp-front, cmp-45, cmp-side, cmp-mouth(同じ照明・同じカメラ)。
+    画像は render.py の cmp-front, cmp-45, cmp-side, cmp-mouth, 任意で cmp-lips, cmp-lips45(同じ照明・同じカメラ)。
 """
 import sys, os, numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -17,6 +17,15 @@ for i, (n, t) in enumerate((("front", "正面"), ("45", "斜め45度"), ("side",
 for j, t in enumerate(("修正前", "修正後")):
     for q, c in enumerate(t): d.text((m / 2, top + j * (H + 8) + H / 2 + (q - 1) * 46), c, INK, font(38), "mm")
 s.save(f"{out}/sheet.png")
+# 口もとの拡大
+if os.path.exists(f"{db}/cmp-lips.png"):
+    w, h = im(db, "lips").size; s = Image.new("RGB", (m + 3 * w, top + 2 * h + 8), BG); d = ImageDraw.Draw(s)
+    for i, (n, t) in enumerate((("lips", "正面"), ("lips45", "斜め45度"), ("mouth", "真横"))):
+        d.text((m + w * i + w / 2, top / 2), t, INK, font(36), "mm")
+        for j, k in enumerate((da, db)): s.paste(im(k, n), (m + w * i, top + j * (h + 8)))
+    for j, t in enumerate(("修正前", "修正後")):
+        for q, c in enumerate(t): d.text((m / 2, top + j * (h + 8) + h / 2 + (q - 1) * 46), c, INK, font(38), "mm")
+    s.save(f"{out}/lips.png")
 # 横顔の拡大。実測した正中の線を重ねる(cmp-mouth は中心 z=30, y=-20、距離95)
 ys = np.arange(-34.2, -9, .1); K = W / (95 * .36); P = [midline(f, 0.0, ys)[1] for f in (a, b)]
 xy = lambda z: [(W / 2 - (q - 30) * K, H / 2 - (y + 20) * K) for y, q in zip(ys, z)]

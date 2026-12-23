@@ -81,13 +81,14 @@ async function bytes(url, total) {
 }
 
 // 拡散光は焼き込み済み。実時間で足すのは映り込みだけ
-function lit(mat, decl, vert, frag, norm = '') {
+function lit(mat, decl, vert, frag, norm = '', rough = '') {
   mat.color.set(0); mat.emissive = new THREE.Color(1, 1, 1);
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, mat.userData.u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + decl.v).replace('#include <project_vertex>', '#include <project_vertex>\n' + vert);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + decl.f)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + norm)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + rough)
       .replace('#include <emissivemap_fragment>', frag)
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectSpecular *= smoothstep(.0,.45,occ);');
   };
@@ -100,7 +101,9 @@ const EYELIGHT = `vec3 eyeLight(vec3 w){ float right=step(0.,w.x);
 const skin = tex => lit(Object.assign(new THREE.MeshPhysicalMaterial({ roughness: .46, specularIntensity: .84 }), { userData: { u: { uTex: { value: tex } } } }),
   { // centroid: 細い三角形の外まで補間が伸びて点が出るのを防ぐ
     v: 'attribute vec3 _bake; centroid varying vec3 vB; centroid varying vec2 vT;', f: 'uniform sampler2D uTex; centroid varying vec3 vB; centroid varying vec2 vT;' }, 'vB=_bake; vT=uv;',
-  'vec3 L=2.*vB*vB; float occ=dot(L,vec3(.33)); totalEmissiveRadiance=L*texture2D(uTex,vT).rgb;');
+  'vec3 L=2.*vB*vB; float occ=dot(L,vec3(.33)); totalEmissiveRadiance=L*texture2D(uTex,vT).rgb;', '',
+  // 唇だけ少しなめらかに。口のまわりで、紅の差したところほど照る
+  `vec3 lp=texture2D(uTex,vT).rgb; roughnessFactor=mix(roughnessFactor,.34,smoothstep(.30,.62,1.-lp.g/lp.r)*(1.-smoothstep(.75,1.,length((vT-vec2(.5,.828))/vec2(.115,.05)))));`);
 const scleraMat = (light, color, rough) => lit(Object.assign(new THREE.MeshPhysicalMaterial({ roughness: rough }), { userData: { u: { uL: { value: light }, uC: { value: new THREE.Color(...color) } } } }),
   { v: 'varying vec3 vW; varying vec2 vT;', f: 'uniform sampler2D uL; uniform vec3 uC; varying vec3 vW; varying vec2 vT;' + EYELIGHT }, 'vW=(modelMatrix*vec4(transformed,1.)).xyz; vT=uv;',
   'vec3 L=eyeLight(vW); float occ=dot(L,vec3(.33)); totalEmissiveRadiance=L*uC;');

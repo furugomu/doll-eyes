@@ -152,18 +152,21 @@ def field(x, y, z):
     ym, yt, yb = (CubicSpline(*np.array(c, float).T, bc_type=((1, 0.0), (2, 0.0)))(np.minimum(ax, S.MOUTH_W))
                   for c in (S.MOUTH_LINE, S.LIP_TOP, S.LIP_BOTTOM))
     ym, yt, yb = (a[:, None] for a in (ym, yt, yb))
-    fade = np.sqrt(np.clip(1 - (ax / S.MOUTH_W) ** 2, 0, 1))[:, None]
+    q = np.clip(ax / S.MOUTH_W, 0, 1)[:, None]
     tu = (Y2 - ym) / np.maximum(yt - ym, .05)
     tl = (ym - Y2) / np.maximum(ym - yb, .05)
-    def bulge(t, peak, meet):    # 0=合わせ目, 1=輪郭。meet は合わせ目での高さ(上下の唇が触れ合う)
-        t = np.clip(t, 0, 1.35)
-        inner = meet + (1 - meet) * np.sqrt(np.clip(1 - (1 - t / peak) ** 2, 0, 1))
-        return np.where(t < peak, inner, 0.5 + 0.5 * np.cos(np.pi * np.clip((t - peak) / (1.28 - peak), 0, 1)))
-    lip = np.where(tu >= 0, 1.45 * bulge(tu, .36, .45), 2.05 * bulge(tl, .50, .36)) * fade
-    lip += 0.35 * gauss(X2, Y2, 0, -22.3, 1.0, .9) - 0.12 * gauss(X2, Y2, 0, -24.8, .7, 1.2)
+    def pillow(t, peak, meet, end):
+        """唇の断面。0=合わせ目、1=輪郭。合わせ目へは丸く巻き込み、輪郭の外 end で肌へなだらかに消える。"""
+        t = np.clip(t, 0, end)
+        roll = meet + (1 - meet) * (1 - (1 - np.minimum(t / peak, 1)) ** 2.2) ** .62
+        return np.where(t < peak, roll, (1 - np.clip((t - peak) / (end - peak), 0, 1) ** 2.2) ** 1.7)
+    side = np.exp(-((ax - 2.3) / 1.5) ** 2)[:, None]; mid = np.exp(-(ax / 1.5) ** 2)[:, None]
+    hu = 1.75 * (1 - q ** 2) ** .9 * (1 + .12 * mid + .06 * side)     # 上唇: まんなかに小さな粒
+    hl = 2.45 * (1 - q ** 2) ** .9 * (1 - .03 * mid + .13 * side)     # 下唇: 左右にふたつの丸み
+    lip = np.where(tu >= 0, hu * pillow(tu, .44, .42, 1.26), hl * pillow(tl, .54, .40, 1.24))
     lip = np.where(ax[:, None] <= S.MOUTH_W, lip, 0)
-    groove = -0.7 * np.exp(-((Y2 - ym) / 0.22) ** 2) * step(S.MOUTH_W + .5, S.MOUTH_W - 1.2, ax)[:, None]
-    lip = lip + groove - 0.5 * gauss(X2, Y2, 7.4, -22.35, .8, .8)
+    lip -= .30 * np.exp(-((Y2 - ym) / 0.26) ** 2) * step(S.MOUTH_W + .4, S.MOUTH_W - 1.6, ax)[:, None]    # 合わせ目
+    lip -= 0.42 * gauss(X2, Y2, 7.5, -22.3, 1.0, .9)                                                      # 口角のくぼみ
     # 人中
     ph = step(-20.2, -18.8, Y2) * step(-15.4, -16.8, Y2)
     lip += ph * (-0.42 * np.exp(-(X2 / .75) ** 2) + 0.22 * np.exp(-((X2 - 1.55) / .6) ** 2))
@@ -172,7 +175,7 @@ def field(x, y, z):
     f = f - lip[..., None] * step(26, 30, z)
 
     # --- 口元を土台ごと奥へ。面を z 方向にだけ滑らせるので、正面から見た輪郭と化粧の位置は変わらない
-    f = slide(f, setback(X2, Y2), z)
+    f = slide(f, setback(X2, Y2, yt, yb), z)
 
     # --- まぶた: 眼球を薄く包む球殻をなめらかに足す
     E = (S.EYE_X, S.EYE_Y, S.EYE_Z)
@@ -207,12 +210,15 @@ def field(x, y, z):
     f = smax(f, -54 - y, 1.2)
     return f
 
-def setback(x, y):
+def setback(x, y, yt, yb):
+    # 表は正中の値。脇では唇の輪郭が内へ寄る分だけ高さを読み替え、輪郭の外に段を残さない
+    k = np.argmax(x[:, 0] > 5.0); hold = lambda c: np.where(x < 5.0, c, c[k]) - c[np.argmin(np.abs(x[:, 0]))]
+    y0 = y; y = y - np.where(y > -23, hold(yt), hold(yb))
     ys, s = np.array(S.MOUTH_SETBACK).T
     s = PchipInterpolator(ys, s)(np.clip(y, ys[0], ys[-1]))
     # 正中では唇の上下で切り替え、脇では縦にも横にもゆるやかな山にして、頬に折り目を作らない
-    wide = np.cos(np.pi * np.clip((y + 23.0) / 17.0, -.5, .5)) ** 2 * step(19, 2, x)
-    w = step(2.5, 8.5, x); return s * (1 - w) + wide * w
+    wide = np.cos(np.pi * np.clip((y0 + 23.0) / 17.0, -.5, .5)) ** 2 * step(19, 2, x)
+    s = np.where(s < 0, s * np.exp(-(x / 4.5) ** 2), s); w = step(1.5, 8.0, x); return s * (1 - w) + wide * w
 
 def slide(f, s, z):
     """場を z 方向に s(x, y) だけ奥へずらす(4点の補間)。お顔の裏側は動かさない。"""

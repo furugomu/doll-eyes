@@ -54,6 +54,10 @@ python src/sculpt.py 0.3 /tmp/head.npz && python src/preview.py /tmp/head.npz /t
 
 ![口元の修正前後](renders/compare/profile.png)
 
+唇は `src/sculpt.py` の `pillow` が断面の丸みを、`src/spec.py` の `LIP_TOP` `LIP_BOTTOM` `MOUTH_LINE` が正面の輪郭を決めている。厚みを増やした分だけ土台を下げ、いちばん前の位置は変えずに膨らませた。
+
+![唇の丸みの修正前後](renders/compare/lips.png)
+
 ## 目の規格
 
 この寸法を守れば、どの目もお顔に合う。単位は mm。

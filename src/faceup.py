@@ -55,7 +55,7 @@ def paint(ppm=28):
     t = np.where(Y > ym, (Y - ym) / np.maximum(yt - ym, .08), (ym - Y) / np.maximum(ym - yb, .08))
     ins = step(S.MOUTH_W + .1, S.MOUTH_W - 1.0, X)
     lines = .5 + .5 * np.sin(X * 9 + 1.5 * np.sin(X * 3.1) + 1.2 * np.sin(Y * 1.7))
-    glaze("dd7f7a", ins * (.78 * step(1.12, .55, t)) * (.88 + .12 * lines))
+    glaze("dd7f7a", ins * (.78 * step(1.12, .66, t)) * (.97 + .03 * lines))
     glaze("b5484e", ins * .60 * step(.75, 0, t))
     glaze("7c2f35", .75 * np.exp(-((Y - ym) / .17) ** 2) * step(S.MOUTH_W + .3, S.MOUTH_W - .8, X))
     img = np.concatenate([img[:, ::-1], img], 1)
